@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Fetch student's spending summary to provide context
-  const rows = db.prepare(`
+  const rows = await db.prepare(`
     SELECT category, SUM(amount) as total 
     FROM transactions 
     WHERE user_id = ? AND type = 'expense' 

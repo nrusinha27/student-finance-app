@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, PointElement, LineElement, Title } from "chart.js";
 import { Doughnut, Line } from "react-chartjs-2";
 import BudgetCard from "@/components/BudgetCard";
 import { SkeletonCard, SkeletonBlock } from "@/components/Skeleton";
 import { budgetInsight, spendingForecast } from "@/lib/categorize";
 import { useToast } from "@/context/ToastContext";
-import { Wallet, Sparkles, Download, Receipt, QrCode, X } from "lucide-react";
+import { Wallet, Sparkles, Download, Receipt, QrCode, X, Handshake, Flame } from "lucide-react";
 import { useTheme } from "next-themes";
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, PointElement, LineElement, Title);
@@ -38,12 +39,23 @@ export default function DashboardPage() {
   const [newCatAmount, setNewCatAmount] = useState("");
   const [savingCat, setSavingCat] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [selectedSplit, setSelectedSplit] = useState<Transaction | null>(null);
+  const [selectedIou, setSelectedIou] = useState<any | null>(null);
   const [upiId, setUpiId] = useState("");
   const [upiName, setUpiName] = useState("");
+  
+  // IOU states
+  const [ious, setIous] = useState<any[]>([]);
+  const [iouName, setIouName] = useState("");
+  const [iouAmount, setIouAmount] = useState("");
+  const [iouType, setIouType] = useState("paid_by_me");
+  const [iouDate, setIouDate] = useState("");
+  const [iouSaving, setIouSaving] = useState(false);
+
   const showToast = useToast();
+  const router = useRouter();
   const { theme } = useTheme();
 
   useEffect(() => {
@@ -61,26 +73,45 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
+
     async function load() {
-      const [txRes, budgetRes, catBudgetRes] = await Promise.all([
-        fetch("/api/transactions"),
-        fetch("/api/budgets"),
-        fetch("/api/budgets/category")
-      ]);
-      if (txRes.ok) setTransactions(await txRes.json());
-      if (budgetRes.ok) {
-        const b = await budgetRes.json();
-        setBudget(parseFloat(b.amount) || 0);
-      }
-      if (catBudgetRes.ok) {
-        const cb = await catBudgetRes.json();
-        const map = cb.reduce((acc: any, row: any) => ({...acc, [row.category]: parseFloat(row.amount)}), {});
+      try {
+        const res = await fetch("/api/dashboard", { signal: controller.signal });
+        if (res.status === 401) {
+          router.push("/login");
+          return;
+        }
+        if (!res.ok) throw new Error("Dashboard data could not be loaded.");
+
+        const data = await res.json();
+        setTransactions(data.transactions || []);
+        setBudget(parseFloat(data.budget?.amount) || 0);
+        const map = (data.categoryBudgets || []).reduce((acc: Record<string, number>, row: any) => ({
+          ...acc,
+          [row.category]: parseFloat(row.amount),
+        }), {});
         setCategoryBudgets(map);
+        setIous(data.ious || []);
+        setLoadError(null);
+      } catch (error) {
+        if ((error as Error).name === "AbortError") {
+          setLoadError("The dashboard took too long to respond.");
+        } else {
+          setLoadError("We couldn't connect to your finance data.");
+        }
+      } finally {
+        window.clearTimeout(timeout);
+        setLoading(false);
       }
-      setLoading(false);
     }
     load();
-  }, []);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [router]);
 
   async function saveBudget() {
     const amount = parseFloat(budgetInput);
@@ -117,6 +148,52 @@ export default function DashboardPage() {
       showToast(`Budget set for ${newCatBudget}`, "success");
     } else {
       showToast("Couldn't save category budget", "error");
+    }
+  }
+
+  async function addIou() {
+    if (!iouName || !iouAmount) return showToast("Please enter name and amount", "error");
+    setIouSaving(true);
+    const res = await fetch("/api/ious", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: iouType, person_name: iouName, amount: parseFloat(iouAmount), due_date: iouDate })
+    });
+    setIouSaving(false);
+    if (res.ok) {
+      showToast("Settlement tracker updated!", "success");
+      setIouName(""); setIouAmount(""); setIouDate("");
+      const iouRes = await fetch("/api/ious");
+      if (iouRes.ok) setIous(await iouRes.json());
+    } else {
+      showToast("Failed to save debt", "error");
+    }
+  }
+
+  async function deleteIou(id: string) {
+    const res = await fetch(`/api/ious?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast("Debt removed!", "success");
+      setIous(ious.filter(i => i.id !== id));
+    }
+  }
+
+  // --- STREAK ALGORITHM ---
+  let currentStreak = 0;
+  if (!loading && transactions.length > 0) {
+    const spendDays = new Set(
+      transactions
+        .filter(t => t.type !== 'income' && t.category !== 'Rent' && t.category !== 'Utilities' && t.is_recurring !== 1)
+        .map(t => t.txn_date?.slice(0, 10))
+    );
+
+    for (let i = 0; i < 365; i++) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const dateStr = new Date(d.getTime() - (d.getTimezoneOffset() * 60000)).toISOString().slice(0, 10);
+      
+      if (spendDays.has(dateStr)) break;
+      currentStreak++;
     }
   }
 
@@ -273,21 +350,7 @@ export default function DashboardPage() {
     return null;
   }).filter(Boolean);
 
-  const pendingSplits = transactions.filter(t => t.is_split === 1 && t.split_settled === 0);
-
-  async function settleSplit(id: string) {
-    const res = await fetch("/api/transactions", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, action: "settle_split" }),
-    });
-    if (res.ok) {
-      showToast("Split marked as settled!", "success");
-      setTransactions(transactions.map(t => t.id === id ? { ...t, split_settled: 1 } : t));
-    } else {
-      showToast("Failed to settle split", "error");
-    }
-  }
+  // Pending splits removed as they are now dynamically routed to IOUs
 
   function downloadCsvReport() {
     const headers = ["date", "description", "category", "type", "amount", "tags", "split_with", "split_amount", "settled"];
@@ -329,6 +392,16 @@ export default function DashboardPage() {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="mx-auto mt-12 max-w-md rounded-2xl border border-amber-200 bg-amber-50/80 p-6 text-center shadow-lg dark:border-amber-500/20 dark:bg-amber-500/10">
+        <h2 className="font-display text-2xl text-ink">Dashboard unavailable</h2>
+        <p className="mt-2 text-sm text-clay">{loadError} Check that the server is running, then try again.</p>
+        <button onClick={() => window.location.reload()} className="mt-5 rounded-xl bg-moss px-4 py-2 text-sm font-semibold text-paper transition hover:opacity-90">Try again</button>
+      </div>
+    );
+  }
+
   return (
     <div className="animate-fade-up">
       <div className="flex justify-between items-center mb-6">
@@ -341,6 +414,26 @@ export default function DashboardPage() {
           Download Month Report
         </button>
       </div>
+
+      {!loading && currentStreak >= 1 ? (
+        <div className="card rounded-2xl p-4 mb-6 bg-gradient-to-r from-orange-500 to-red-500 text-white animate-fade-up border-none shadow-lg shadow-orange-500/20 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <span className="text-4xl animate-bounce">🔥</span>
+            <div>
+              <h3 className="font-display text-2xl font-bold">{currentStreak}-Day No-Spend Streak!</h3>
+              <p className="text-orange-100 text-sm mt-0.5">You haven't spent any money on non-essentials in {currentStreak} days. Keep it up!</p>
+            </div>
+          </div>
+        </div>
+      ) : !loading ? (
+        <div className="card rounded-2xl p-4 mb-6 bg-paper border border-sand animate-fade-up flex items-center gap-4">
+          <span className="text-3xl opacity-40 grayscale">🔥</span>
+          <div>
+            <h3 className="font-display text-lg font-bold text-ink">Start a new streak!</h3>
+            <p className="text-clay text-sm mt-0.5">Don't spend any money on non-essentials today to earn your first fire.</p>
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 stagger">
         <BudgetCard label="Net Balance" value={`₹${netBalance.toFixed(0)}`} accent={netBalance < 0} />
@@ -441,42 +534,97 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {pendingSplits.length > 0 && (
-        <div className="card rounded-2xl p-6 mb-8 animate-fade-up">
-          <h3 className="font-display text-xl text-ink mb-4 flex items-center gap-2">
-            <Receipt size={20} className="text-moss" />
-            Pending Split Expenses
-          </h3>
-          <div className="space-y-3">
-            {pendingSplits.map(t => (
-              <div key={t.id} className="flex items-center justify-between bg-sand/50 p-3 rounded-lg border border-sand">
-                <div>
-                  <div className="text-sm font-medium text-ink">You are owed ₹{t.split_amount} by {t.split_with}</div>
-                  <div className="text-xs text-clay">For: {t.description}</div>
+
+
+      <div className="card rounded-2xl p-6 mb-8 animate-fade-up">
+        <div className="flex items-center gap-2 mb-6 text-ink">
+          <Handshake size={20} className="text-moss" />
+          <h3 className="font-display text-xl">Debts & Settlements</h3>
+        </div>
+        
+        <div className="flex flex-wrap items-end gap-3 mb-6 bg-sand/30 p-4 rounded-xl border border-mint">
+          <div>
+            <label className="text-xs text-clay block mb-1">Friend's Name</label>
+            <input className="bg-paper border border-mint rounded-lg px-3 py-1.5 text-sm w-32 focus:outline-none focus:border-moss" value={iouName} onChange={e => setIouName(e.target.value)} placeholder="e.g. Rahul" />
+          </div>
+          <div>
+            <label className="text-xs text-clay block mb-1">Amount (₹)</label>
+            <input type="number" className="bg-paper border border-mint rounded-lg px-3 py-1.5 text-sm w-24 focus:outline-none focus:border-moss" value={iouAmount} onChange={e => setIouAmount(e.target.value)} placeholder="0" />
+          </div>
+          <div>
+            <label className="text-xs text-clay block mb-1">Type</label>
+            <select className="bg-paper border border-mint rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-moss" value={iouType} onChange={e => setIouType(e.target.value)}>
+              <option value="paid_by_me">Paid by me (To Receive)</option>
+              <option value="paid_by_other">Paid by other (To Pay)</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-clay block mb-1">Due Date (Optional)</label>
+            <input type="date" className="bg-paper border border-mint rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-moss text-clay" value={iouDate} onChange={e => setIouDate(e.target.value)} />
+          </div>
+          <button onClick={addIou} disabled={iouSaving} className="bg-moss text-paper px-4 py-1.5 rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50">
+            {iouSaving ? "Adding..." : "Add"}
+          </button>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-6">
+          <div className="bg-mint/10 border border-mint/30 rounded-xl p-4">
+            <h4 className="text-sm font-semibold text-moss mb-3 flex justify-between">
+              <span>To Receive (Paid by me)</span>
+              <span>₹{ious.filter(i => i.type === 'paid_by_me').reduce((sum, i) => sum + i.amount, 0)}</span>
+            </h4>
+            <div className="space-y-2">
+              {ious.filter(i => i.type === 'paid_by_me').map(iou => (
+                <div key={iou.id} className="flex items-center justify-between bg-paper p-3 rounded-lg border border-mint shadow-sm">
+                  <div>
+                    <p className="text-sm font-medium text-ink">{iou.person_name}</p>
+                    {iou.due_date && <p className="text-xs text-clay">Due: {iou.due_date}</p>}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-semibold text-moss">₹{iou.amount}</span>
+                    <button 
+                      onClick={() => {
+                        setSelectedIou(iou);
+                        setQrModalOpen(true);
+                      }}
+                      className="text-purple-600 hover:text-purple-500 transition-colors" title="Request QR Code"
+                    >
+                      <QrCode size={16} />
+                    </button>
+                    <button onClick={() => deleteIou(iou.id)} className="text-clay hover:text-red-500 transition-colors" title="Delete">
+                      <X size={16} />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <button 
-                    onClick={() => {
-                      setSelectedSplit(t);
-                      setQrModalOpen(true);
-                    }}
-                    className="flex items-center gap-1 text-xs bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 px-3 py-1.5 rounded-full hover:opacity-80 transition-opacity font-medium"
-                  >
-                    <QrCode size={14} />
-                    Request (QR)
-                  </button>
-                  <button 
-                    onClick={() => settleSplit(t.id)}
-                    className="text-xs bg-mint/50 text-moss px-3 py-1.5 rounded-full hover:bg-mint transition-colors font-medium"
-                  >
-                    Mark Settled
-                  </button>
+              ))}
+              {ious.filter(i => i.type === 'paid_by_me').length === 0 && <p className="text-xs text-clay/70">No pending receives.</p>}
+            </div>
+          </div>
+          <div className="bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-900/30 rounded-xl p-4">
+            <h4 className="text-sm font-semibold text-red-600 dark:text-red-400 mb-3 flex justify-between">
+              <span>To Pay (Paid by other)</span>
+              <span>₹{ious.filter(i => i.type === 'paid_by_other').reduce((sum, i) => sum + i.amount, 0)}</span>
+            </h4>
+            <div className="space-y-2">
+              {ious.filter(i => i.type === 'paid_by_other').map(iou => (
+                <div key={iou.id} className="flex items-center justify-between bg-paper p-3 rounded-lg border border-red-100 dark:border-red-900/30 shadow-sm">
+                  <div>
+                    <p className="text-sm font-medium text-ink">{iou.person_name}</p>
+                    {iou.due_date && <p className="text-xs text-clay">Due: {iou.due_date}</p>}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-semibold text-red-600 dark:text-red-400">₹{iou.amount}</span>
+                    <button onClick={() => deleteIou(iou.id)} className="text-clay hover:text-red-500 transition-colors" title="Delete">
+                      <X size={16} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+              {ious.filter(i => i.type === 'paid_by_other').length === 0 && <p className="text-xs text-clay/70">No pending payments.</p>}
+            </div>
           </div>
         </div>
-      )}
+      </div>
 
       <div className="grid md:grid-cols-2 gap-8 mb-8">
         <div className="card rounded-2xl p-6 animate-fade-up">
@@ -554,7 +702,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {qrModalOpen && selectedSplit && (
+      {qrModalOpen && selectedIou && (
         <div className="fixed inset-0 bg-ink/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-paper border border-mint rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden animate-fade-up">
             <div className="flex justify-between items-center p-4 border-b border-sand">
@@ -568,7 +716,7 @@ export default function DashboardPage() {
             </div>
             <div className="p-6 flex flex-col items-center">
               <p className="text-sm text-clay text-center mb-6">
-                Show this QR code to <strong className="text-ink">{selectedSplit.split_with}</strong> so they can pay you <strong className="text-ink">₹{selectedSplit.split_amount}</strong> for {selectedSplit.description}.
+                Show this QR code to <strong className="text-ink">{selectedIou.person_name}</strong> so they can pay you <strong className="text-ink">₹{selectedIou.amount}</strong>.
               </p>
               
               {!upiId ? (
@@ -597,9 +745,8 @@ export default function DashboardPage() {
               ) : (
                 <div className="flex flex-col items-center">
                   <div className="bg-white p-3 rounded-xl border border-sand shadow-sm mb-4">
-                    {/* Note: In a real app we encodeURIComponent, for hackathon simple string is fine */}
                     <img 
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=upi://pay?pa=${upiId}&pn=${encodeURIComponent(upiName)}&am=${selectedSplit.split_amount}&cu=INR`} 
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=upi://pay?pa=${upiId}&pn=${encodeURIComponent(upiName)}&am=${selectedIou.amount}&cu=INR`} 
                       alt="UPI QR Code" 
                       className="w-48 h-48"
                     />
@@ -621,7 +768,7 @@ export default function DashboardPage() {
             {upiId && (
               <div className="bg-sand/30 p-4 border-t border-sand flex justify-between items-center">
                 <span className="text-sm font-semibold text-ink">Total to receive</span>
-                <span className="text-lg font-bold text-moss">₹{selectedSplit.split_amount}</span>
+                <span className="text-lg font-bold text-moss">₹{selectedIou.amount}</span>
               </div>
             )}
           </div>

@@ -11,7 +11,7 @@ export default function BudgetCard({
 }) {
   return (
     <div
-      className={`card rounded-xl p-6 transition-shadow hover:shadow-md ${
+      className={`card rounded-2xl p-6 transition-shadow hover:-translate-y-0.5 ${
         accent ? "ring-2 ring-moss ring-offset-1" : ""
       }`}
     >

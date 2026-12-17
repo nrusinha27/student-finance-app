@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS transactions (
   split_with TEXT,
   split_amount REAL,
   split_settled BOOLEAN NOT NULL DEFAULT 0,
+  items TEXT,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -68,4 +69,17 @@ CREATE TABLE IF NOT EXISTS grants (
 );
 
 CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_user_date ON transactions(user_id, txn_date DESC);
 CREATE INDEX IF NOT EXISTS idx_savings_user ON savings_goals(user_id);
+
+CREATE TABLE IF NOT EXISTS ious (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  person_name TEXT NOT NULL,
+  amount REAL NOT NULL,
+  due_date DATE,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_ious_user_created ON ious(user_id, created_at DESC);

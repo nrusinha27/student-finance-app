@@ -6,7 +6,7 @@ export async function GET(req: NextRequest) {
   const userId = getUserIdFromRequest(req);
   if (!userId) return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
 
-  const rows = db.prepare("select * from category_budgets where user_id = ?").all(userId);
+  const rows = await db.prepare("select * from category_budgets where user_id = ?").all(userId);
   return NextResponse.json(rows);
 }
 
@@ -24,6 +24,6 @@ export async function POST(req: NextRequest) {
     returning *
   `);
   
-  const result = stmt.get(userId, category, amount, currentMonth);
+  const result = await stmt.get(userId, category, amount, currentMonth);
   return NextResponse.json(result);
 }

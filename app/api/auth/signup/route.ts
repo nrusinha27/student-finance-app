@@ -12,13 +12,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const existing = db.prepare("select id from users where email = ?").get(email);
+  const existing = await db.prepare("select id from users where email = ?").get(email);
   if (existing) {
     return NextResponse.json({ error: "An account with that email already exists." }, { status: 409 });
   }
 
   const passwordHash = await hashPassword(password);
-  const result = db.prepare(
+  const result = await db.prepare(
     "insert into users (email, password_hash) values (?, ?) returning id"
   ).get(email, passwordHash) as any;
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend } from "chart.js";
 import { Bar } from "react-chartjs-2";
 import { SkeletonBlock } from "@/components/Skeleton";
-import { TrendingDown, TrendingUp, Sparkles } from "lucide-react";
+import { TrendingDown, TrendingUp, Sparkles, Users, Award, AlertTriangle } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/context/ToastContext";
@@ -18,6 +18,16 @@ type Transaction = {
   type: string;
   category: string;
   txn_date: string;
+};
+
+const PEER_BASELINES: Record<string, number> = {
+  "Food": 6000,
+  "Transport": 2000,
+  "Shopping": 3000,
+  "Entertainment": 2500,
+  "Utilities": 3000,
+  "Rent": 15000,
+  "Health": 1500,
 };
 
 export default function AnalyticsPage() {
@@ -108,6 +118,26 @@ export default function AnalyticsPage() {
     ],
   };
 
+  // Gamification: Peer Comparisons
+  const topCategoryThisMonth = topCategories.length > 0 ? (topCategories[0] as string) : null;
+  let peerMsg = null;
+  let isWinning = true;
+
+  if (topCategoryThisMonth && PEER_BASELINES[topCategoryThisMonth]) {
+    const userSpent = byCatCurrent[topCategoryThisMonth];
+    const peerAvg = PEER_BASELINES[topCategoryThisMonth];
+    
+    if (userSpent > peerAvg) {
+      const pct = (((userSpent - peerAvg) / peerAvg) * 100).toFixed(0);
+      peerMsg = `You spent ${pct}% more on ${topCategoryThisMonth} than the average student (₹${peerAvg}).`;
+      isWinning = false;
+    } else {
+      const pct = (((peerAvg - userSpent) / peerAvg) * 100).toFixed(0);
+      peerMsg = `You spent ${pct}% less on ${topCategoryThisMonth} than the average student (₹${peerAvg}).`;
+      isWinning = true;
+    }
+  }
+
   const textColor = theme === 'dark' ? '#F1F5F9' : '#0F172A';
   const gridColor = theme === 'dark' ? 'rgba(241, 245, 249, 0.1)' : 'rgba(15, 23, 42, 0.1)';
 
@@ -159,6 +189,21 @@ export default function AnalyticsPage() {
           </p>
         </div>
       </div>
+
+      {peerMsg && (
+        <div className={`card rounded-2xl p-6 mb-8 flex items-center gap-4 border-l-4 shrink-0 animate-fade-up ${isWinning ? 'border-l-mint bg-mint/5' : 'border-l-orange-500 bg-orange-500/5'}`}>
+          {isWinning ? <Award className="text-moss shrink-0" size={28} /> : <AlertTriangle className="text-orange-500 shrink-0" size={28} />}
+          <div>
+            <h4 className={`text-sm font-semibold mb-1 flex items-center gap-2 ${isWinning ? 'text-moss' : 'text-orange-600'}`}>
+              <Users size={14} /> Social Insight
+            </h4>
+            <p className="text-sm text-ink font-medium">
+              {isWinning ? "🏆 Great job! " : "⚠️ Watch out! "}
+              {peerMsg}
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="card rounded-2xl p-6 mb-8 flex-1 min-h-[400px] flex flex-col">
         <h3 className="font-display text-xl text-ink mb-6 shrink-0">Top Categories (This Month vs {comparisonMonthName})</h3>

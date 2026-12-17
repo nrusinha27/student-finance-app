@@ -56,7 +56,7 @@ export default function CalendarWidget() {
   const selectedSpent = selectedTxns.filter(t => t.type !== 'income').reduce((sum, t) => sum + parseFloat(t.amount), 0);
 
   return (
-    <div className="bg-paper border border-mint rounded-xl p-3 shadow-sm mt-4">
+    <div className="mt-4 rounded-2xl border border-mint bg-paper/75 p-3 shadow-sm backdrop-blur-sm">
       <div className="flex justify-between items-center mb-3">
         <h4 className="text-xs font-semibold text-moss">
           {currentDate.toLocaleString('default', { month: 'short' })} {year}

@@ -1,0 +1,75 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { getUserIdFromRequest } from "@/lib/auth";
+import { checkRateLimit, createRateLimitResponse } from "@/lib/rateLimit";
+
+/**
+ * Bulk delete transactions
+ * POST /api/transactions/bulk-delete
+ */
+export async function POST(req: NextRequest) {
+  // Rate limiting: 10 requests per minute
+  if (!checkRateLimit(req, 10, 60000)) {
+    return createRateLimitResponse(60);
+  }
+
+  const userId = getUserIdFromRequest(req);
+  if (!userId) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+
+  const { ids } = await req.json();
+
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return NextResponse.json(
+      { error: "ids must be a non-empty array" },
+      { status: 400 }
+    );
+  }
+
+  if (ids.length > 100) {
+    return NextResponse.json(
+      { error: "Cannot delete more than 100 transactions at once" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    // Verify all transactions belong to this user
+    const placeholders = ids.map(() => "?").join(",");
+    const existing = await db
+      .prepare(
+        `SELECT COUNT(*) as count FROM transactions WHERE id IN (${placeholders}) AND user_id = ?`
+      )
+      .get(...ids, userId) as any;
+
+    if (existing.count !== ids.length) {
+      return NextResponse.json(
+        { error: "Some transactions not found or unauthorized" },
+        { status: 403 }
+      );
+    }
+
+    // Delete transactions
+    const deleteStmt = db.prepare(
+      `DELETE FROM transactions WHERE id = ? AND user_id = ?`
+    );
+
+    let deleted = 0;
+    for (const id of ids) {
+      const result = await deleteStmt.run(id, userId);
+      deleted += result.changes;
+    }
+
+    return NextResponse.json({
+      success: true,
+      deleted,
+    });
+  } catch (error) {
+    console.error("Bulk delete error:", error);
+    return NextResponse.json(
+      { error: "Failed to delete transactions" },
+      { status: 500 }
+    );
+  }
+}

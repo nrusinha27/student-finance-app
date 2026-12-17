@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Fetch the last ~180 days of expenses to give the LLM enough data to spot patterns
-  const rows = db.prepare(`
+  const rows = await db.prepare(`
     SELECT description, amount, txn_date, category, is_recurring 
     FROM transactions 
     WHERE user_id = ? AND type = 'expense' 

@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No grant provided." }, { status: 400 });
   }
 
-  const rows = db.prepare(`
+  const rows = await db.prepare(`
     SELECT category, SUM(amount) as total 
     FROM transactions 
     WHERE user_id = ? AND type = 'expense' 

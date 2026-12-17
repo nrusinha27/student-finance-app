@@ -55,6 +55,4 @@ Because Next.js binds to localhost by default, if you want to test the native mo
 2. Run the server with: \`npm run dev -- -H 0.0.0.0\`
 3. Open your laptop's local IP address (e.g., \`http://192.168.1.5:3000\`) on your phone browser.
 
-## 🏆 Hackathon MVP Status
 
-This project was rapidly developed as a fully-featured MVP for a hackathon. It prioritizes speed, powerful AI integrations, and a gorgeous UI.

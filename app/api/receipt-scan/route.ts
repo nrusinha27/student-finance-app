@@ -19,16 +19,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No text provided." }, { status: 400 });
   }
 
-  const prompt = `
+const prompt = `
 You are an AI receipt parser. Analyze the following raw OCR text extracted from a receipt image.
-Extract the merchant name, the total amount (as a number), and a standard category (e.g., Food, Groceries, Transport, Shopping, Entertainment, Health, Utilities, Education, Rent, Other).
+Extract the merchant name, the total amount (as a number), a standard category (e.g., Food, Groceries, Transport, Shopping, Entertainment, Health, Utilities, Education, Rent, Other), and a line-by-line itemized list of what was purchased.
 
 Rules:
 1. "merchant": The name of the store or restaurant. Do not include address details.
 2. "amount": The final total amount on the receipt. It must be a number (e.g. 450.50). Ignore tax breakdowns unless it's the final total.
 3. "category": Pick the best fit category from: Food, Groceries, Transport, Shopping, Entertainment, Health, Utilities, Education, Rent, Other.
-4. If you absolutely cannot find a merchant, use "Unknown Merchant". If you cannot find an amount, use 0.
-5. Return ONLY a JSON object.
+4. "items": An array of objects, each containing a "name" (string) and "price" (number). Try to capture all clearly legible purchased items. Ignore subtotals and taxes here.
+5. If you absolutely cannot find a merchant, use "Unknown Merchant". If you cannot find an amount, use 0. If you cannot find individual items, return an empty array for "items".
+6. Return ONLY a JSON object.
 
 Raw OCR Text:
 """
@@ -39,7 +40,11 @@ Response Format (JSON exactly like this):
 {
   "merchant": "Starbucks",
   "amount": 250.00,
-  "category": "Food"
+  "category": "Food",
+  "items": [
+    { "name": "Latte", "price": 120.00 },
+    { "name": "Sandwich", "price": 130.00 }
+  ]
 }
 `;
 

@@ -22,6 +22,7 @@ type Transaction = {
   split_with: string | null;
   split_amount: number | null;
   split_settled: number;
+  items: string | null;
 };
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -54,6 +55,7 @@ export default function TransactionsPage() {
   const [llmScanning, setLlmScanning] = useState(false);
   const [detectedSubscriptions, setDetectedSubscriptions] = useState<any[]>([]);
   const [ocrLoading, setOcrLoading] = useState(false);
+  const [scannedItems, setScannedItems] = useState<any[]>([]);
   const showToast = useToast();
   const router = useRouter();
 
@@ -100,7 +102,8 @@ export default function TransactionsPage() {
         tags: tags.trim() || null,
         is_split: isSplit,
         split_with: isSplit ? splitWith : null,
-        split_amount: isSplit ? parseFloat(splitAmount) : null
+        split_amount: isSplit ? parseFloat(splitAmount) : null,
+        items: scannedItems.length > 0 ? scannedItems : null
       }),
     });
     setAdding(false);
@@ -117,6 +120,7 @@ export default function TransactionsPage() {
       setIsSplit(false);
       setSplitWith("");
       setSplitAmount("");
+      setScannedItems([]);
       loadTransactions();
       showToast("Transaction added and categorized!", "success");
     } else {
@@ -262,6 +266,9 @@ export default function TransactionsPage() {
       
       setDescription(data.merchant && data.merchant !== "Unknown Merchant" ? data.merchant : "Receipt Purchase");
       setAmount(data.amount > 0 ? data.amount.toString() : "");
+      if (data.items && data.items.length > 0) {
+        setScannedItems(data.items);
+      }
       
       showToast(`Scanned: ${data.merchant} (₹${data.amount})`, "success");
 
@@ -338,13 +345,13 @@ export default function TransactionsPage() {
                 {isSplit && (
                   <div className="flex gap-2">
                     <input 
-                      placeholder="Friend's name" 
+                      placeholder="Friends (e.g. Rahul, Amit)" 
                       value={splitWith} 
                       onChange={(e) => setSplitWith(e.target.value)} 
-                      className="text-xs border border-mint rounded px-2 py-1 bg-paper w-24 outline-none focus:border-moss" 
+                      className="text-xs border border-mint rounded px-2 py-1 bg-paper w-36 outline-none focus:border-moss" 
                     />
                     <input 
-                      placeholder="₹ Owed" 
+                      placeholder="₹ Total Owed" 
                       type="number" 
                       value={splitAmount} 
                       onChange={(e) => setSplitAmount(e.target.value)} 
@@ -365,6 +372,12 @@ export default function TransactionsPage() {
           <Plus size={16} />
           {adding ? "Adding..." : "Add"}
         </button>
+
+        {scannedItems.length > 0 && (
+          <div className="w-full text-xs text-moss bg-mint/20 px-3 py-1.5 rounded-lg border border-mint">
+            <strong>AI successfully parsed {scannedItems.length} items from the receipt!</strong> They will be saved when you click Add.
+          </div>
+        )}
 
         <div className="ml-auto flex gap-3">
           <div className="relative flex">
@@ -535,6 +548,21 @@ export default function TransactionsPage() {
                         ))}
                       </div>
                     )}
+                    {t.items && (
+                      <div className="mt-2 bg-sand/30 rounded-lg p-2 border border-sand">
+                        <div className="text-[10px] font-semibold text-clay uppercase mb-1 flex items-center gap-1">
+                          <Receipt size={10} /> Itemized Receipt
+                        </div>
+                        <ul className="space-y-1">
+                          {JSON.parse(t.items).map((item: any, idx: number) => (
+                            <li key={idx} className="flex justify-between text-[11px] text-ink/70">
+                              <span>{item.name}</span>
+                              <span className="font-medium">₹{item.price}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </td>
                   <td className="p-3">
                     <span
@@ -561,17 +589,9 @@ export default function TransactionsPage() {
                     )}
                     {t.is_split === 1 && (
                       <div className="mt-1">
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded ${t.split_settled ? 'bg-mint/30 text-moss' : 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'}`}>
-                          {t.split_settled ? 'Settled' : `Owed ₹${t.split_amount} by ${t.split_with}`}
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                          Group Split (Check Dashboard)
                         </span>
-                        {!t.split_settled && (
-                          <button 
-                            onClick={() => settleSplit(t.id)}
-                            className="text-[10px] ml-2 text-moss hover:underline"
-                          >
-                            Settle up
-                          </button>
-                        )}
                       </div>
                     )}
                   </td>
