@@ -10,12 +10,6 @@ export interface NotificationOptions {
   badge?: string;
   tag?: string; // Notification group ID
   requireInteraction?: boolean; // Keep notification until user interacts
-  actions?: NotificationAction[];
-}
-
-export interface NotificationAction {
-  action: string;
-  title: string;
 }
 
 /**
@@ -63,7 +57,6 @@ export function sendNotification(options: NotificationOptions): Notification | n
       badge: options.badge,
       tag: options.tag,
       requireInteraction: options.requireInteraction || false,
-      actions: options.actions,
     });
 
     return notification;

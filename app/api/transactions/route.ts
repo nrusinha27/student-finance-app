@@ -31,7 +31,6 @@ export async function POST(req: NextRequest) {
       date: body.txn_date,
       tags: body.tags,
       is_split: body.is_split,
-      is_split: body.is_split,
       split_with: body.split_with,
       split_amount: body.split_amount,
       items: body.items

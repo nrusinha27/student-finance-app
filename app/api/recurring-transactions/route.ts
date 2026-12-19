@@ -3,8 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 
 interface RecurringTransaction {
-  id: number;
-  user_id: number;
+  id: string;
+  user_id: string;
   description: string;
   amount: number;
   category: string;
@@ -14,7 +14,7 @@ interface RecurringTransaction {
 }
 
 interface InsertResult {
-  id: number;
+  id: string;
 }
 
 export async function POST(req: NextRequest) {
@@ -35,14 +35,14 @@ export async function POST(req: NextRequest) {
       .all()) as RecurringTransaction[];
 
     const processed: {
-      id: number;
+      id: string;
       description: string;
       amount: number;
       nextDate: string;
     }[] = [];
 
     const errors: {
-      txnId: number;
+      txnId: string;
       error: string;
     }[] = [];
 
