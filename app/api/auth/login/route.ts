@@ -6,6 +6,7 @@ export async function POST(req: NextRequest) {
   try {
     const { email, password } = await req.json();
 
+<<<<<<< HEAD
     const user = await db.prepare("select id, password_hash from users where email = ?").get(email) as any;
 
     // HACKATHON BYPASS: Skip password verification for this specific email
@@ -25,12 +26,21 @@ export async function POST(req: NextRequest) {
       finalUser = { id: result.id };
       isValid = true;
     }
+=======
+    if (typeof email !== "string" || typeof password !== "string") {
+      return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
+    }
 
-    if (!finalUser || !isValid) {
+    const user = db.prepare("select id, password_hash from users where email = ?").get(email) as
+      | { id: string; password_hash: string }
+      | undefined;
+>>>>>>> b72654c (Fix authentication and database integration)
+
+    if (!user || !(await verifyPassword(password, user.password_hash))) {
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
 
-    const token = createToken(finalUser.id);
+    const token = createToken(user.id);
     const res = NextResponse.json({ success: true });
     res.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,

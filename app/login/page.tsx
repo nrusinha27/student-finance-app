@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { DEMO_ACCOUNT_EMAIL, DEMO_ACCOUNT_PASSWORD } from "@/lib/demoAccount";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -45,10 +46,20 @@ export default function LoginPage() {
       />
       {error && <p className="text-clay text-sm mb-3 animate-fade-in">{error}</p>}
       <button
-        onClick={handleLogin}
+        onClick={() => handleLogin()}
         className="bg-moss text-paper px-5 py-2 rounded-lg w-full hover:opacity-90 active:scale-95 transition-all"
       >
         Log in
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setEmail(DEMO_ACCOUNT_EMAIL);
+          setPassword(DEMO_ACCOUNT_PASSWORD);
+        }}
+        className="border border-sand text-ink px-5 py-2 rounded-lg w-full mt-3 hover:bg-mint transition-colors"
+      >
+        Use demo account
       </button>
       <p className="text-sm text-ink/60 mt-4">
         No account?{" "}
