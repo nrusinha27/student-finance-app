@@ -1,3 +1,4 @@
+
 /**
  * Browser Notification Utility
  * Sends native browser notifications for important events
@@ -8,15 +9,25 @@ export interface NotificationOptions {
   body?: string;
   icon?: string;
   badge?: string;
-  tag?: string; // Notification group ID
-  requireInteraction?: boolean; // Keep notification until user interacts
+  tag?: string;
+  requireInteraction?: boolean;
+}
+
+/**
+ * Check whether browser notifications are supported
+ */
+function isNotificationSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    "Notification" in window
+  );
 }
 
 /**
  * Request notification permission from user
  */
 export async function requestNotificationPermission(): Promise<boolean> {
-  if (!("Notification" in window)) {
+  if (!isNotificationSupported()) {
     console.log("This browser does not support notifications");
     return false;
   }
@@ -25,24 +36,26 @@ export async function requestNotificationPermission(): Promise<boolean> {
     return true;
   }
 
-  if (Notification.permission !== "denied") {
-    try {
-      const permission = await Notification.requestPermission();
-      return permission === "granted";
-    } catch (error) {
-      console.error("Notification permission error:", error);
-      return false;
-    }
+  if (Notification.permission === "denied") {
+    return false;
   }
 
-  return false;
+  try {
+    const permission = await Notification.requestPermission();
+    return permission === "granted";
+  } catch (error) {
+    console.error("Notification permission error:", error);
+    return false;
+  }
 }
 
 /**
  * Send a notification
  */
-export function sendNotification(options: NotificationOptions): Notification | null {
-  if (!("Notification" in window)) {
+export function sendNotification(
+  options: NotificationOptions
+): Notification | null {
+  if (!isNotificationSupported()) {
     return null;
   }
 
@@ -56,7 +69,7 @@ export function sendNotification(options: NotificationOptions): Notification | n
       icon: options.icon || "/favicon.ico",
       badge: options.badge,
       tag: options.tag,
-      requireInteraction: options.requireInteraction || false,
+      requireInteraction: options.requireInteraction ?? false,
     });
 
     return notification;
@@ -76,10 +89,8 @@ export function notifyBudgetWarning(
 ): Notification | null {
   return sendNotification({
     title: `${category} Budget Warning`,
-    body: `You've spent ${percentUsed.toFixed(0)}% of your budget. Only ₹${remainingAmount.toFixed(
-      2
-    )} left.`,
-    icon: "📊",
+    body: `You've spent ${percentUsed.toFixed(0)}% of your budget. Only ₹${remainingAmount.toFixed(2)} left.`,
+    icon: "/favicon.ico",
     tag: `budget-${category}`,
     requireInteraction: percentUsed > 90,
   });
@@ -95,7 +106,7 @@ export function notifyBudgetExceeded(
   return sendNotification({
     title: `⚠️ Budget Exceeded: ${category}`,
     body: `You've overspent by ₹${overspentAmount.toFixed(2)} in ${category}.`,
-    icon: "⚠️",
+    icon: "/favicon.ico",
     tag: `budget-exceeded-${category}`,
     requireInteraction: true,
   });
@@ -104,11 +115,13 @@ export function notifyBudgetExceeded(
 /**
  * Send savings goal notification
  */
-export function notifySavingsGoalReached(goalName: string): Notification | null {
+export function notifySavingsGoalReached(
+  goalName: string
+): Notification | null {
   return sendNotification({
     title: "🎉 Savings Goal Reached!",
     body: `Congratulations! You've reached your ${goalName} savings goal.`,
-    icon: "🎉",
+    icon: "/favicon.ico",
     tag: `savings-${goalName}`,
     requireInteraction: false,
   });
@@ -122,16 +135,21 @@ export function notifyGrantReminder(
   daysUntilDeadline: number
 ): Notification | null {
   let urgency = "";
-  if (daysUntilDeadline <= 1) urgency = "🚨";
-  else if (daysUntilDeadline <= 7) urgency = "⏰";
-  else urgency = "📋";
+
+  if (daysUntilDeadline <= 1) {
+    urgency = "🚨";
+  } else if (daysUntilDeadline <= 7) {
+    urgency = "⏰";
+  } else {
+    urgency = "📋";
+  }
 
   return sendNotification({
     title: `${urgency} Grant Deadline Coming`,
     body: `${grantName} deadline in ${daysUntilDeadline} day${
       daysUntilDeadline !== 1 ? "s" : ""
     }.`,
-    icon: "📚",
+    icon: "/favicon.ico",
     tag: `grant-${grantName}`,
     requireInteraction: daysUntilDeadline <= 3,
   });
@@ -150,7 +168,7 @@ export function notifySubscriptionDue(
     body: `${subscriptionName} (₹${amount.toFixed(2)}) is due in ${daysUntilDue} day${
       daysUntilDue !== 1 ? "s" : ""
     }.`,
-    icon: "💳",
+    icon: "/favicon.ico",
     tag: `subscription-${subscriptionName}`,
     requireInteraction: false,
   });
@@ -163,7 +181,9 @@ export function notifyDailyCheckin(
   dailySpent: number,
   dailyBudget: number
 ): Notification | null {
-  const percentUsed = (dailySpent / dailyBudget) * 100;
+  const percentUsed =
+    dailyBudget > 0 ? (dailySpent / dailyBudget) * 100 : 0;
+
   let message = "";
 
   if (percentUsed > 100) {
@@ -183,7 +203,7 @@ export function notifyDailyCheckin(
   return sendNotification({
     title: "📊 Daily Spending Check-in",
     body: message,
-    icon: "💰",
+    icon: "/favicon.ico",
     tag: "daily-checkin",
     requireInteraction: false,
   });
@@ -194,7 +214,7 @@ export function notifyDailyCheckin(
  */
 export function canSendNotifications(): boolean {
   return (
-    "Notification" in window &&
+    isNotificationSupported() &&
     Notification.permission === "granted"
   );
 }
