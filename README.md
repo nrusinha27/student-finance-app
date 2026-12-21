@@ -16,7 +16,7 @@ Powered by Machine Learning and Large Language Models, this app doesn't just tra
 ## 🛠️ Tech Stack
 
 - **Frontend:** Next.js 14 (App Router), React, Tailwind CSS, Lucide Icons
-- **Backend:** Next.js API Routes, SQLite (better-sqlite3) for lightning-fast local development
+- **Backend:** Next.js API Routes with PostgreSQL for persistent user and finance data
 - **AI Integration:** Groq SDK (LLaMA-3-70B for blazing fast inference)
 - **Local OCR:** Tesseract.js (WebAssembly) for secure client-side receipt scanning
 - **Machine Learning:** Python, Pandas, TensorFlow/Keras (LSTM for time-series forecasting)
@@ -29,24 +29,29 @@ Powered by Machine Learning and Large Language Models, this app doesn't just tra
    cd student-finance-app
    \`\`\`
 
-2. **Install dependencies:**
+2. **Create a PostgreSQL database** (for example, on Neon) and copy its pooled connection string. The app creates its tables automatically the first time an API route connects.
+
+3. **Install dependencies:**
    \`\`\`bash
    npm install
    \`\`\`
 
-3. **Set up Environment Variables:**
-   Create a \`.env.local\` file in the root directory and add your Groq API key:
+4. **Set up Environment Variables:**
+   Create a \`.env.local\` file in the root directory:
    \`\`\`env
+   DATABASE_URL=your_postgresql_connection_string
+   JWT_SECRET=your_long_random_secret
    GROQ_API_KEY=your_api_key_here
    \`\`\`
+   In Vercel, add these under **Project → Settings → Environment Variables** and redeploy after saving.
 
-4. **Run the Development Server:**
+5. **Run the Development Server:**
    \`\`\`bash
    npm run dev
    \`\`\`
 
-5. **Open the App:**
-   Open [http://localhost:3000](http://localhost:3000) in your browser. The SQLite database (\`finance.db\`) will be automatically created on the first run.
+6. **Open the App:**
+   Open [http://localhost:3000](http://localhost:3000) in your browser and create an account. Local SQLite accounts and data are not automatically copied to PostgreSQL.
 
 ## 📱 Testing Mobile Features (Receipt Scanner)
 

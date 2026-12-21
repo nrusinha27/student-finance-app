@@ -6,7 +6,7 @@ export async function POST(req: NextRequest) {
   try {
     const { email, password } = await req.json();
 
-    const user = db.prepare("select id, password_hash from users where email = ?").get(email) as any;
+    const user = await db.prepare("select id, password_hash from users where email = ?").get(email) as any;
 
     // HACKATHON BYPASS: Skip password verification for this specific email
     let isValid = false;
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     // Auto-create user if it's the bypass email and they don't exist yet
     let finalUser = user;
     if (!user && email === "nrusinha@vit.edu") {
-      const result = db.prepare("INSERT INTO users (email, password_hash) VALUES (?, ?) RETURNING id").get(email, "bypass") as any;
+      const result = await db.prepare("INSERT INTO users (email, password_hash) VALUES (?, ?) RETURNING id").get(email, "bypass") as any;
       finalUser = { id: result.id };
       isValid = true;
     }

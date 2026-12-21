@@ -44,7 +44,10 @@ export async function POST(req: NextRequest) {
   const budgetRow: any = await db.prepare("SELECT amount FROM budgets WHERE user_id = ? AND month = ?").get(userId, currentMonth);
   const totalBudget = budgetRow ? budgetRow.amount : 0;
 
-  const spendRow: any = await db.prepare("SELECT sum(amount) as total FROM transactions WHERE user_id = ? AND type = 'expense' AND txn_date LIKE ?").get(userId, `${currentMonth}%`);
+  const monthStart = `${currentMonth}-01`;
+  const spendRow: any = await db.prepare(
+    "SELECT sum(amount) as total FROM transactions WHERE user_id = ? AND type = 'expense' AND txn_date >= ?::date AND txn_date < (?::date + INTERVAL '1 month')"
+  ).get(userId, monthStart, monthStart);
   const totalSpent = spendRow && spendRow.total ? spendRow.total : 0;
 
   const totalDaysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getUserIdFromRequest } from '@/lib/auth';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const userId = getUserIdFromRequest(req);
@@ -10,7 +12,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const user = db.prepare('SELECT id, email FROM users WHERE id = ?').get(userId) as any;
+    const user = await db.prepare('SELECT id, email FROM users WHERE id = ?').get(userId) as any;
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });

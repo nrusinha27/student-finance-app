@@ -7,16 +7,16 @@ export async function GET(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
 
   const month = new Date().toISOString().slice(0, 7);
-  const transactions = db.prepare(
+  const transactions = await db.prepare(
     "select * from transactions where user_id = ? order by txn_date desc"
   ).all(userId);
-  const budget = db.prepare(
+  const budget = await db.prepare(
     "select * from budgets where user_id = ? and month = ?"
   ).get(userId, month) as { amount?: number } | undefined;
-  const categoryBudgets = db.prepare(
+  const categoryBudgets = await db.prepare(
     "select * from category_budgets where user_id = ? and month = ?"
   ).all(userId, month);
-  const ious = db.prepare(
+  const ious = await db.prepare(
     "select * from ious where user_id = ? order by created_at desc"
   ).all(userId);
 

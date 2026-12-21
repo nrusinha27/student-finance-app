@@ -11,7 +11,7 @@
 - **Framework:** Next.js 14 (App Router)
 - **Frontend Library:** React
 - **Styling:** Tailwind CSS
-- **Database:** SQLite (using `better-sqlite3` for lightning-fast, zero-config local database access)
+- **Database:** PostgreSQL (configured with `DATABASE_URL`; schema is initialized automatically)
 - **AI & Machine Learning:** 
   - **Groq API:** Powers all LLM interactions using LLaMA-3 (8B and 70B models) for sub-second, zero-latency inference.
   - **Tesseract.js:** Runs Optical Character Recognition (OCR) locally in the browser for privacy-preserving receipt scanning.
@@ -49,7 +49,7 @@
 ---
 
 ## 4. Database Schema Structure
-The application runs on a relational SQLite database with the following core tables:
+The application runs on a relational PostgreSQL database with the following core tables:
 
 1. **`users`**
    - Stores user authentication and profile data (Name, Email, Password Hash).
@@ -87,7 +87,7 @@ The application runs on a relational SQLite database with the following core tab
    ```bash
    npm run dev
    ```
-   *The app will automatically run database migrations and create `finance.db` on startup.*
+   Add `DATABASE_URL` and `JWT_SECRET` to `.env.local` for local development. Vercel deployments need the same variables configured in the project settings. The app creates its tables on the first API database connection; existing SQLite data is not transferred automatically.
 
 4. **Access the App:**
    Open `http://localhost:3000` in your browser.

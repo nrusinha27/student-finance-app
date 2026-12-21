@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
       )
       .get(...ids, userId) as any;
 
-    if (existing.count !== ids.length) {
+    if (Number(existing.count) !== ids.length) {
       return NextResponse.json(
         { error: "Some transactions not found or unauthorized" },
         { status: 403 }

@@ -100,7 +100,7 @@ export async function PATCH(req: NextRequest) {
     if (!merchant || !frequency) return NextResponse.json({ error: "Missing merchant or frequency." }, { status: 400 });
 
     // Using lowercased LIKE to match past and future transactions
-    const result = db.prepare(`
+    const result = await db.prepare(`
       UPDATE transactions 
       SET is_recurring = 1, recurring_frequency = ? 
       WHERE user_id = ? AND lower(description) LIKE '%' || lower(?) || '%'
