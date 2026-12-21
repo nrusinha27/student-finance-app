@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { withTransaction } from "@/lib/db";
 import { getUserIdFromRequest } from "@/lib/auth";
 import { checkRateLimit, createRateLimitResponse } from "@/lib/rateLimit";
 
@@ -54,30 +54,25 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    // Verify all transactions belong to this user
-    const placeholders = ids.map(() => "?").join(",");
-    const existing = await db
-      .prepare(
-        `SELECT COUNT(*) as count FROM transactions WHERE id IN (${placeholders}) AND user_id = ?`
-      )
-      .get(...ids, userId) as any;
+    const updated = await withTransaction(async (client) => {
+      const existing = await client.query(
+        "SELECT id FROM transactions WHERE id = ANY($1::text[]) AND user_id = $2 FOR UPDATE",
+        [ids, userId],
+      );
+      if (existing.rowCount !== ids.length) return null;
 
-    if (Number(existing.count) !== ids.length) {
+      const result = await client.query(
+        "UPDATE transactions SET category = $1 WHERE id = ANY($2::text[]) AND user_id = $3 RETURNING id",
+        [category, ids, userId],
+      );
+      return result.rowCount ?? 0;
+    });
+
+    if (updated === null) {
       return NextResponse.json(
         { error: "Some transactions not found or unauthorized" },
         { status: 403 }
       );
-    }
-
-    // Update category
-    const updateStmt = db.prepare(
-      `UPDATE transactions SET category = ? WHERE id = ? AND user_id = ?`
-    );
-
-    let updated = 0;
-    for (const id of ids) {
-      const result = await updateStmt.run(category, id, userId);
-      updated += result.changes;
     }
 
     return NextResponse.json({

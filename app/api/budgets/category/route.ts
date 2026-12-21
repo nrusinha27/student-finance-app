@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { query } from "@/lib/db";
 import { getUserIdFromRequest } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
   const userId = getUserIdFromRequest(req);
   if (!userId) return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
 
-  const rows = await db.prepare("select * from category_budgets where user_id = ?").all(userId);
-  return NextResponse.json(rows);
+  const result = await query("SELECT * FROM category_budgets WHERE user_id = $1", [userId]);
+  return NextResponse.json(result.rows);
 }
 
 export async function POST(req: NextRequest) {
@@ -17,13 +17,12 @@ export async function POST(req: NextRequest) {
   const { category, amount, month } = await req.json();
   const currentMonth = month || new Date().toISOString().slice(0, 7);
 
-  const stmt = db.prepare(`
-    insert into category_budgets (user_id, category, amount, month)
-    values (?, ?, ?, ?)
-    on conflict(user_id, category, month) do update set amount = excluded.amount
-    returning *
-  `);
-  
-  const result = await stmt.get(userId, category, amount, currentMonth);
-  return NextResponse.json(result);
+  const result = await query(
+    `INSERT INTO category_budgets (user_id, category, amount, month)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (user_id, category, month) DO UPDATE SET amount = EXCLUDED.amount
+     RETURNING *`,
+    [userId, category, amount, currentMonth],
+  );
+  return NextResponse.json(result.rows[0]);
 }

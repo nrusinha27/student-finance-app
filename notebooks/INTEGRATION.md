@@ -118,7 +118,7 @@ def predict_subscriptions(req: ScanRequest):
 ```
 
 #### 2. In Next.js, call the FastAPI server:
-Inside `app/api/subscriptions/llm-scan/route.ts` (or a new route `app/api/subscriptions/ml-scan/route.ts`), you fetch transactions from SQLite, and simply forward them:
+Inside `app/api/subscriptions/llm-scan/route.ts` (or a new route `app/api/subscriptions/ml-scan/route.ts`), fetch the user's transactions from PostgreSQL and forward them:
 ```typescript
 const response = await fetch("http://localhost:8000/predict", {
   method: "POST",

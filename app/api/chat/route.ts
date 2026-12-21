@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Groq from "groq-sdk";
 import { getUserIdFromRequest } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { query } from "@/lib/db";
 import { checkRateLimit, createRateLimitResponse } from "@/lib/rateLimit";
 
 const apiKey = process.env.GROQ_API_KEY;
@@ -26,9 +26,11 @@ export async function POST(req: NextRequest) {
   const { message } = await req.json();
   if (!message) return NextResponse.json({ error: "Message is required" }, { status: 400 });
 
-  const transactions = await db.prepare(
-    "SELECT txn_date, description, category, amount, type FROM transactions WHERE user_id = ? ORDER BY txn_date DESC LIMIT 50"
-  ).all(userId);
+  const transactionResult = await query(
+    "SELECT txn_date, description, category, amount, type FROM transactions WHERE user_id = $1 ORDER BY txn_date DESC LIMIT 50",
+    [userId],
+  );
+  const transactions = transactionResult.rows;
 
   let txnContext = "User has no transactions yet.";
   if (transactions.length > 0) {
@@ -41,14 +43,23 @@ export async function POST(req: NextRequest) {
   const today = new Date();
   const currentMonth = today.toISOString().slice(0, 7);
   
-  const budgetRow: any = await db.prepare("SELECT amount FROM budgets WHERE user_id = ? AND month = ?").get(userId, currentMonth);
+  const budgetResult = await query<{ amount: number }>(
+    "SELECT amount FROM budgets WHERE user_id = $1 AND month = $2",
+    [userId, currentMonth],
+  );
+  const budgetRow = budgetResult.rows[0];
   const totalBudget = budgetRow ? budgetRow.amount : 0;
 
   const monthStart = `${currentMonth}-01`;
-  const spendRow: any = await db.prepare(
-    "SELECT sum(amount) as total FROM transactions WHERE user_id = ? AND type = 'expense' AND txn_date >= ?::date AND txn_date < (?::date + INTERVAL '1 month')"
-  ).get(userId, monthStart, monthStart);
-  const totalSpent = spendRow && spendRow.total ? spendRow.total : 0;
+  const spendResult = await query<{ total: number | null }>(
+    `SELECT SUM(amount) AS total
+     FROM transactions
+     WHERE user_id = $1 AND type = 'expense'
+       AND txn_date >= $2::date AND txn_date < ($2::date + INTERVAL '1 month')`,
+    [userId, monthStart],
+  );
+  const spendRow = spendResult.rows[0];
+  const totalSpent = Number(spendRow?.total ?? 0);
 
   const totalDaysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const daysPassed = today.getDate();

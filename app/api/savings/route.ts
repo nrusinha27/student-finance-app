@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { query } from "@/lib/db";
 import { getUserIdFromRequest } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
   const userId = getUserIdFromRequest(req);
   if (!userId) return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
 
-  const rows = await db.prepare(
-    "select * from savings_goals where user_id = ? order by created_at"
-  ).all(userId);
-  return NextResponse.json(rows);
+  const result = await query(
+    "SELECT * FROM savings_goals WHERE user_id = $1 ORDER BY created_at",
+    [userId],
+  );
+  return NextResponse.json(result.rows);
 }
 
 export async function POST(req: NextRequest) {
@@ -21,11 +22,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Title and target amount are required." }, { status: 400 });
   }
 
-  const result = await db.prepare(`
-    insert into savings_goals (user_id, title, target_amount, target_date)
-    values (?, ?, ?, ?) returning *
-  `).get(userId, title, target_amount, target_date || null);
-  return NextResponse.json(result);
+  const result = await query(
+    `INSERT INTO savings_goals (user_id, title, target_amount, target_date)
+     VALUES ($1, $2, $3, $4) RETURNING *`,
+    [userId, title, target_amount, target_date || null],
+  );
+  return NextResponse.json(result.rows[0]);
 }
 
 export async function PATCH(req: NextRequest) {
@@ -37,17 +39,18 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "id and addAmount are required." }, { status: 400 });
   }
 
-  const result = await db.prepare(`
-    update savings_goals
-    set saved_amount = saved_amount + ?
-    where id = ? and user_id = ?
-    returning *
-  `).get(addAmount, id, userId);
+  const result = await query(
+    `UPDATE savings_goals
+     SET saved_amount = saved_amount + $1
+     WHERE id = $2 AND user_id = $3
+     RETURNING *`,
+    [addAmount, id, userId],
+  );
 
-  if (!result) {
+  if (result.rows.length === 0) {
     return NextResponse.json({ error: "Goal not found." }, { status: 404 });
   }
-  return NextResponse.json(result);
+  return NextResponse.json(result.rows[0]);
 }
 
 export async function DELETE(req: NextRequest) {
@@ -57,11 +60,12 @@ export async function DELETE(req: NextRequest) {
   const { id } = await req.json();
   if (!id) return NextResponse.json({ error: "id is required." }, { status: 400 });
 
-  const result = await db.prepare(
-    "DELETE FROM savings_goals WHERE id = ? AND user_id = ? RETURNING *"
-  ).get(id, userId);
+  const result = await query(
+    "DELETE FROM savings_goals WHERE id = $1 AND user_id = $2 RETURNING *",
+    [id, userId],
+  );
 
-  if (!result) return NextResponse.json({ error: "Goal not found." }, { status: 404 });
+  if (result.rows.length === 0) return NextResponse.json({ error: "Goal not found." }, { status: 404 });
   return NextResponse.json({ deleted: true });
 }
 

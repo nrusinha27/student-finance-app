@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { query } from "@/lib/db";
 import { getUserIdFromRequest } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
@@ -14,32 +14,33 @@ export async function GET(req: NextRequest) {
 
   try {
     // Build query
-    let query = "SELECT * FROM transactions WHERE user_id = ?";
+    let sql = "SELECT * FROM transactions WHERE user_id = $1";
     const params: any[] = [userId];
 
     if (category && category !== "All") {
-      query += " AND category = ?";
       params.push(category);
+      sql += ` AND category = $${params.length}`;
     }
 
     if (type && type !== "All") {
-      query += " AND type = ?";
       params.push(type);
+      sql += ` AND type = $${params.length}`;
     }
 
     if (startDate) {
-      query += " AND txn_date >= ?";
       params.push(startDate);
+      sql += ` AND txn_date >= $${params.length}`;
     }
 
     if (endDate) {
-      query += " AND txn_date <= ?";
       params.push(endDate);
+      sql += ` AND txn_date <= $${params.length}`;
     }
 
-    query += " ORDER BY txn_date DESC";
+    sql += " ORDER BY txn_date DESC";
 
-    const transactions = await db.prepare(query).all(...params);
+    const result = await query(sql, params);
+    const transactions = result.rows;
 
     if (format === "json") {
       return NextResponse.json(transactions);

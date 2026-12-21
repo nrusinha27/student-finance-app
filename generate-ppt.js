@@ -27,7 +27,7 @@ slide3.addText("🛠️ Technical Stack", { x: 0.5, y: 0.5, w: "90%", h: 1, font
 slide3.addText([
     { text: "Frontend: ", options: { bold: true, color: "14B8A6" } }, { text: "Next.js 14, React, Tailwind CSS, Chart.js\n" },
     { text: "Backend: ", options: { bold: true, color: "14B8A6" } }, { text: "Next.js API Routes (Serverless ready)\n" },
-    { text: "Database: ", options: { bold: true, color: "14B8A6" } }, { text: "SQLite (better-sqlite3) for lightning-fast reads\n" },
+    { text: "Database: ", options: { bold: true, color: "14B8A6" } }, { text: "PostgreSQL via Neon for persistent data\n" },
     { text: "AI & ML Engine: ", options: { bold: true, color: "14B8A6" } }, { text: "Groq API (LLaMA-3 8B/70B) for instant inference\n" },
     { text: "Vision: ", options: { bold: true, color: "14B8A6" } }, { text: "Tesseract.js for client-side OCR receipt scanning\n" }
 ], { x: 0.5, y: 1.5, w: "90%", h: 3, fontSize: 22, color: "E2E8F0", bullet: true });

@@ -1,4 +1,4 @@
-import { db } from "./db";
+import { query } from "./db";
 
 const TABLES = [
   "users",
@@ -11,7 +11,7 @@ const TABLES = [
 ];
 
 export async function initializeDatabaseIndexes() {
-  await db.exec(`
+  await query(`
     CREATE INDEX IF NOT EXISTS idx_transactions_user_type ON transactions(user_id, type);
     CREATE INDEX IF NOT EXISTS idx_transactions_user_category ON transactions(user_id, category);
     CREATE INDEX IF NOT EXISTS idx_transactions_user_recurring ON transactions(user_id, is_recurring);
@@ -23,23 +23,24 @@ export async function initializeDatabaseIndexes() {
 }
 
 export async function optimizeDatabase() {
-  await db.exec("ANALYZE");
+  await query("ANALYZE");
 }
 
 export async function getDatabaseStats() {
-  const tables = await db
-    .prepare("SELECT tablename AS name FROM pg_tables WHERE schemaname = current_schema() ORDER BY tablename")
-    .all() as { name: string }[];
+  const tableResult = await query<{ name: string }>(
+    "SELECT tablename AS name FROM pg_tables WHERE schemaname = current_schema() ORDER BY tablename",
+  );
+  const tables = tableResult.rows;
 
   const stats = await Promise.all(
     tables
       .filter(({ name }) => TABLES.includes(name))
       .map(async ({ name }) => {
         const [count, size] = await Promise.all([
-          db.prepare(`SELECT COUNT(*) AS count FROM "${name}"`).get() as Promise<{ count: string }>,
-          db.prepare("SELECT pg_total_relation_size(?::regclass) AS size").get(name) as Promise<{ size: string }>,
+          query<{ count: string }>(`SELECT COUNT(*) AS count FROM "${name}"`),
+          query<{ size: string }>("SELECT pg_total_relation_size($1::regclass) AS size", [name]),
         ]);
-        return { name, rowCount: Number(count.count), size: Number(size.size) };
+        return { name, rowCount: Number(count.rows[0].count), size: Number(size.rows[0].size) };
       }),
   );
 
@@ -50,12 +51,13 @@ export async function cleanupOldRecords(retentionDays = 365) {
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
   const cutoffDateStr = cutoffDate.toISOString().split("T")[0];
-  const result = await db
-    .prepare("DELETE FROM transactions WHERE txn_date < ? AND is_recurring = 0")
-    .run(cutoffDateStr);
+  const result = await query(
+    "DELETE FROM transactions WHERE txn_date < $1 AND is_recurring = 0",
+    [cutoffDateStr],
+  );
 
   await optimizeDatabase();
-  return { deletedTransactions: result.changes };
+  return { deletedTransactions: result.rowCount ?? 0 };
 }
 
 export async function validateDatabaseIntegrity(): Promise<{
@@ -64,16 +66,18 @@ export async function validateDatabaseIntegrity(): Promise<{
 }> {
   const issues: string[] = [];
 
-  const orphanedTransactions = await db
-    .prepare("SELECT COUNT(*) AS count FROM transactions WHERE user_id NOT IN (SELECT id FROM users)")
-    .get() as { count: string };
+  const orphanedResult = await query<{ count: string }>(
+    "SELECT COUNT(*) AS count FROM transactions WHERE user_id NOT IN (SELECT id FROM users)",
+  );
+  const orphanedTransactions = orphanedResult.rows[0];
   if (Number(orphanedTransactions.count) > 0) {
     issues.push(`${orphanedTransactions.count} orphaned transactions found`);
   }
 
-  const invalidAmounts = await db
-    .prepare("SELECT COUNT(*) AS count FROM transactions WHERE amount < 0")
-    .get() as { count: string };
+  const invalidAmountsResult = await query<{ count: string }>(
+    "SELECT COUNT(*) AS count FROM transactions WHERE amount < 0",
+  );
+  const invalidAmounts = invalidAmountsResult.rows[0];
   if (Number(invalidAmounts.count) > 0) {
     issues.push(`${invalidAmounts.count} transactions with negative amounts`);
   }
@@ -85,7 +89,8 @@ export async function backupDatabase() {
   const backup: Record<string, any[]> = {};
   await Promise.all(
     TABLES.map(async (tableName) => {
-      backup[tableName] = await db.prepare(`SELECT * FROM "${tableName}"`).all();
+      const result = await query(`SELECT * FROM "${tableName}"`);
+      backup[tableName] = result.rows;
     }),
   );
   return backup;

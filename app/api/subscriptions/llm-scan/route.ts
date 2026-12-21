@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { query } from "@/lib/db";
 import { getUserIdFromRequest } from "@/lib/auth";
 import Groq from "groq-sdk";
 
@@ -15,12 +15,13 @@ export async function GET(req: NextRequest) {
   }
 
   // Fetch the last ~180 days of expenses to give the LLM enough data to spot patterns
-  const rows = await db.prepare(`
+  const result = await query(`
     SELECT description, amount, txn_date, category, is_recurring 
     FROM transactions 
-    WHERE user_id = ? AND type = 'expense' 
+    WHERE user_id = $1 AND type = 'expense'
     ORDER BY txn_date DESC
-  `).all(userId) as any[];
+  `, [userId]);
+  const rows = result.rows as any[];
 
   if (rows.length === 0) {
     return NextResponse.json({ subscriptions: [] });

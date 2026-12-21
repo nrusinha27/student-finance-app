@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { query } from "@/lib/db";
 import { getUserIdFromRequest } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
@@ -7,9 +7,8 @@ export async function GET(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
-    const stmt = db.prepare(`SELECT * FROM ious WHERE user_id = ? ORDER BY created_at DESC`);
-    const records = await stmt.all(userId);
-    return NextResponse.json(records);
+    const result = await query("SELECT * FROM ious WHERE user_id = $1 ORDER BY created_at DESC", [userId]);
+    return NextResponse.json(result.rows);
   } catch (err: any) {
     console.error("DB Error /api/ious GET:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -28,12 +27,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    const stmt = db.prepare(`
-      INSERT INTO ious (user_id, type, person_name, amount, due_date)
-      VALUES (?, ?, ?, ?, ?)
-    `);
-    
-    await stmt.run(userId, type, person_name, amount, due_date || null);
+    await query(
+      `INSERT INTO ious (user_id, type, person_name, amount, due_date)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [userId, type, person_name, amount, due_date || null],
+    );
     
     return NextResponse.json({ success: true });
   } catch (err: any) {
@@ -54,8 +52,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Missing id" }, { status: 400 });
     }
 
-    const stmt = db.prepare(`DELETE FROM ious WHERE id = ? AND user_id = ?`);
-    await stmt.run(id, userId);
+    await query("DELETE FROM ious WHERE id = $1 AND user_id = $2", [id, userId]);
     
     return NextResponse.json({ success: true });
   } catch (err: any) {

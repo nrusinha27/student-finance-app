@@ -10,7 +10,7 @@
 ## Slide 2: Technical Stack (Built for Speed and Scale)
 - **Frontend:** Next.js 14, React, Tailwind CSS, Chart.js for data visualization
 - **Backend:** Next.js Serverless API Routes
-- **Database:** SQLite (using `better-sqlite3`) for lightning-fast local reads/writes
+- **Database:** PostgreSQL (using the `pg` connection pool) for persistent relational data
 - **AI & ML Engine:** Groq API (LLaMA-3 8B/70B) for instant LLM inference
 - **Vision:** Tesseract.js for client-side Optical Character Recognition (OCR) receipt scanning
 - **UI Toolkit:** Lucide Icons, Next Themes (Dark Mode support)

@@ -10,7 +10,7 @@
 # === Node modules ===
 node_modules/
 
-# === SQLite database files (contain real user data) ===
+# === Local database artifacts ===
 *.db
 *.db-shm
 *.db-wal

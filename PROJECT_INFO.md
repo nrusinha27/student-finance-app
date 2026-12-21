@@ -11,7 +11,7 @@
 - **Framework:** Next.js 14 (App Router)
 - **Frontend Library:** React
 - **Styling:** Tailwind CSS
-- **Database:** PostgreSQL (configured with `DATABASE_URL`; schema is initialized automatically)
+- **Database:** PostgreSQL (configured with `DATABASE_URL`; apply `db/schema.sql` before serving requests)
 - **AI & Machine Learning:** 
   - **Groq API:** Powers all LLM interactions using LLaMA-3 (8B and 70B models) for sub-second, zero-latency inference.
   - **Tesseract.js:** Runs Optical Character Recognition (OCR) locally in the browser for privacy-preserving receipt scanning.
@@ -80,14 +80,16 @@ The application runs on a relational PostgreSQL database with the following core
    Create a `.env.local` file in the root directory and add:
    ```env
    GROQ_API_KEY=your_groq_api_key_here
-   JWT_SECRET=any_random_secure_string
+   DATABASE_URL=your_postgresql_connection_string
+   JWT_SECRET=your_long_random_secret
    ```
+   Apply `db/schema.sql` to the PostgreSQL database once before running the app.
 
 3. **Run the Development Server:**
    ```bash
    npm run dev
    ```
-   Add `DATABASE_URL` and `JWT_SECRET` to `.env.local` for local development. Vercel deployments need the same variables configured in the project settings. The app creates its tables on the first API database connection; existing SQLite data is not transferred automatically.
+   Vercel deployments need `DATABASE_URL` and `JWT_SECRET` configured in the project settings. Existing SQLite data is not transferred automatically.
 
 4. **Access the App:**
    Open `http://localhost:3000` in your browser.

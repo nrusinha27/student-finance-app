@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { query } from "@/lib/db";
 import { getUserIdFromRequest } from "@/lib/auth";
 import Groq from "groq-sdk";
 
@@ -20,12 +20,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No grant provided." }, { status: 400 });
   }
 
-  const rows = await db.prepare(`
-    SELECT category, SUM(amount) as total 
-    FROM transactions 
-    WHERE user_id = ? AND type = 'expense' 
+  const result = await query<{ category: string; total: number }>(`
+    SELECT category, SUM(amount) AS total
+    FROM transactions
+    WHERE user_id = $1 AND type = 'expense'
     GROUP BY category
-  `).all(userId) as { category: string, total: number }[];
+  `, [userId]);
+  const rows = result.rows;
 
   const spendingSummary = rows.length > 0 
     ? rows.map(r => `${r.category}: ₹${r.total}`).join(", ") 

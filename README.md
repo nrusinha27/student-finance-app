@@ -29,7 +29,7 @@ Powered by Machine Learning and Large Language Models, this app doesn't just tra
    cd student-finance-app
    \`\`\`
 
-2. **Create a PostgreSQL database** (for example, on Neon) and copy its pooled connection string. The app creates its tables automatically the first time an API route connects.
+2. **Create a PostgreSQL database** (for example, on Neon) and copy its connection string.
 
 3. **Install dependencies:**
    \`\`\`bash
@@ -43,6 +43,11 @@ Powered by Machine Learning and Large Language Models, this app doesn't just tra
    JWT_SECRET=your_long_random_secret
    GROQ_API_KEY=your_api_key_here
    \`\`\`
+   Apply the schema once to the database before starting the app:
+   \`\`\`bash
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/schema.sql
+   \`\`\`
+   You can also paste `db/schema.sql` into the Neon SQL Editor. The migration is idempotent and can be safely re-run. Optional sample grants are in `db/seed_grants.sql`.
    In Vercel, add these under **Project → Settings → Environment Variables** and redeploy after saving.
 
 5. **Run the Development Server:**
@@ -51,7 +56,7 @@ Powered by Machine Learning and Large Language Models, this app doesn't just tra
    \`\`\`
 
 6. **Open the App:**
-   Open [http://localhost:3000](http://localhost:3000) in your browser and create an account. Local SQLite accounts and data are not automatically copied to PostgreSQL.
+   Open [http://localhost:3000](http://localhost:3000) in your browser and create an account. Existing SQLite accounts and data are not automatically copied to PostgreSQL.
 
 ## 📱 Testing Mobile Features (Receipt Scanner)
 

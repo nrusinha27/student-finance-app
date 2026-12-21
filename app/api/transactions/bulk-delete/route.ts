@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { withTransaction } from "@/lib/db";
 import { getUserIdFromRequest } from "@/lib/auth";
 import { checkRateLimit, createRateLimitResponse } from "@/lib/rateLimit";
 
@@ -35,30 +35,25 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    // Verify all transactions belong to this user
-    const placeholders = ids.map(() => "?").join(",");
-    const existing = await db
-      .prepare(
-        `SELECT COUNT(*) as count FROM transactions WHERE id IN (${placeholders}) AND user_id = ?`
-      )
-      .get(...ids, userId) as any;
+    const deleted = await withTransaction(async (client) => {
+      const existing = await client.query(
+        "SELECT id FROM transactions WHERE id = ANY($1::text[]) AND user_id = $2 FOR UPDATE",
+        [ids, userId],
+      );
+      if (existing.rowCount !== ids.length) return null;
 
-    if (Number(existing.count) !== ids.length) {
+      const result = await client.query(
+        "DELETE FROM transactions WHERE id = ANY($1::text[]) AND user_id = $2 RETURNING id",
+        [ids, userId],
+      );
+      return result.rowCount ?? 0;
+    });
+
+    if (deleted === null) {
       return NextResponse.json(
         { error: "Some transactions not found or unauthorized" },
         { status: 403 }
       );
-    }
-
-    // Delete transactions
-    const deleteStmt = db.prepare(
-      `DELETE FROM transactions WHERE id = ? AND user_id = ?`
-    );
-
-    let deleted = 0;
-    for (const id of ids) {
-      const result = await deleteStmt.run(id, userId);
-      deleted += result.changes;
     }
 
     return NextResponse.json({

@@ -1,6 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { query, withTransaction } from "@/lib/db";
 
 interface RecurringTransaction {
   id: string;
@@ -23,16 +23,15 @@ export async function POST(req: NextRequest) {
     const today = now.toISOString().slice(0, 10);
 
     // Get all users with recurring transactions
-    const recurringTxns = (await db
-      .prepare(
-        `SELECT id, user_id, description, amount, category, type,
+    const recurringResult = await query<RecurringTransaction>(
+      `SELECT id, user_id, description, amount, category, type,
                 recurring_frequency, txn_date
          FROM transactions
          WHERE is_recurring = 1
          AND recurring_frequency IS NOT NULL
          ORDER BY user_id, txn_date`
-      )
-      .all()) as RecurringTransaction[];
+    );
+    const recurringTxns = recurringResult.rows;
 
     const processed: {
       id: string;
@@ -56,34 +55,37 @@ export async function POST(req: NextRequest) {
 
         // Only create new transaction if it's time
         if (nextDate <= now) {
-          const stmt = db.prepare(
-            `INSERT INTO transactions
-              (user_id, description, amount, type, category,
-               is_recurring, recurring_frequency, txn_date, created_at)
-             VALUES (?, ?, ?, ?, ?, 1, ?, ?, CURRENT_TIMESTAMP)
-             RETURNING id`
-          );
+          const result = await withTransaction(async (client) => {
+            const parent = await client.query<{ txn_date: string }>(
+              "SELECT txn_date FROM transactions WHERE id = $1 FOR UPDATE",
+              [txn.id],
+            );
+            if (parent.rowCount === 0) return null;
 
-          const result = (await stmt.get(
-            txn.user_id,
-            txn.description,
-            txn.amount,
-            txn.type,
-            txn.category,
-            txn.recurring_frequency,
-            today
-          )) as InsertResult | undefined;
+            const currentLastDate = new Date(parent.rows[0].txn_date);
+            if (calculateNextDate(currentLastDate, txn.recurring_frequency) > now) return null;
 
-          if (!result) {
-            throw new Error("Failed to create recurring transaction");
-          }
+            const inserted = await client.query<InsertResult>(
+              `INSERT INTO transactions
+                (user_id, description, amount, type, category,
+                 is_recurring, recurring_frequency, txn_date, created_at)
+               VALUES ($1, $2, $3, $4, $5, 1, $6, $7, CURRENT_TIMESTAMP)
+               RETURNING id`,
+              [
+                txn.user_id,
+                txn.description,
+                txn.amount,
+                txn.type,
+                txn.category,
+                txn.recurring_frequency,
+                today,
+              ],
+            );
+            await client.query("UPDATE transactions SET txn_date = $1 WHERE id = $2", [today, txn.id]);
+            return inserted.rows[0] ?? null;
+          });
 
-          // Update the parent transaction's last occurrence date
-          await db
-            .prepare(
-              `UPDATE transactions SET txn_date = ? WHERE id = ?`
-            )
-            .run(today, txn.id);
+          if (!result) continue;
 
           processed.push({
             id: result.id,
